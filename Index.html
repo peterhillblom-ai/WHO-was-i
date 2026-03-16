@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<title>Vem är jag? – anonym berättelse</title>
+
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        max-width: 900px;
+        margin: auto;
+        padding: 20px;
+        background: #f7f7f7;
+    }
+    h1, h2, h3 {
+        text-align: center;
+    }
+    button {
+        padding: 10px 20px;
+        margin: 10px 0;
+        cursor: pointer;
+        border: none;
+        border-radius: 4px;
+        font-size: 16px;
+    }
+    .primary { background: #0078d4; color: white; }
+    .secondary { background: #ddd; }
+    .hidden { display: none; }
+    textarea {
+        width: 100%;
+        min-height: 60px;
+        margin-bottom: 15px;
+        padding: 8px;
+        font-size: 14px;
+    }
+    input[type="text"], input[type="email"] {
+        width: 100%;
+        padding: 8px;
+        margin-bottom: 10px;
+        font-size: 14px;
+    }
+    .output {
+        background: #eef;
+        padding: 10px;
+        border-radius: 4px;
+        white-space: pre-wrap;
+    }
+</style>
+</head>
+
+<body>
+
+<h1>Vem är jag?</h1>
+<p style="text-align:center;">
+    En anonym sida där du kan beskriva dig själv för dina nära och din vård.
+</p>
+
+<!-- Meny -->
+<div style="text-align:center;">
+    <button id="btnCreate" class="primary">Skapa ny berättelse</button>
+    <button id="btnLoad" class="secondary">Ladda berättelse med nyckel</button>
+</div>
+
+<!-- Sektion: Ladda befintlig berättelse -->
+<div id="loadSection" class="hidden">
+    <h2>Ladda berättelse</h2>
+    <p>Skriv in din hemliga nyckel:</p>
+    <input type="text" id="loadKey" placeholder="t.ex. glad-katt-piano">
+    <button id="btnDoLoad" class="primary">Ladda</button>
+    <p id="loadMessage"></p>
+</div>
+
+<!-- Sektion: skapa eller redigera berättelse -->
+<div id="createSection" class="hidden">
+    <h2 id="formTitle">Skapa berättelse</h2>
+
+    <!-- Här lägger vi in alla frågor automatiskt -->
+    <form id="questionForm"></form>
+
+    <h3>Mailadress (frivilligt)</h3>
+    <input type="email" id="email" placeholder="din@mail.se">
+
+    <button id="btnSave" class="primary" type="button">Spara</button>
+
+    <!-- Resultat visas här -->
+    <div id="result" class="hidden">
+        <h3>Din hemliga nyckel</h3>
+        <div id="secretKey" class="output"></div>
+    </div>
+</div>
+
+<script>
+/* ---------------------------------------------------------
+   1. LISTA MED ALLA 50 FRÅGOR
+   --------------------------------------------------------- */
+
+const questions = [
+    "Vilken musik gör dig lugnast?",
+    "Vilken musik gör dig gladast?",
+    "Har du någon artist som följt dig genom livet?",
+    "Vilken låt känns som 'din'?",
+    "Hur var din barndom i stora drag?",
+    "Finns det en barndomsplats som betyder mycket?",
+    "Vilken barndomsdoft minns du starkast?",
+    "Vilken barndomslek älskade du mest?",
+    "Hur var din relation till dina föräldrar?",
+    "Har du haft någon viktig förebild?",
+    "Beskriv dig själv med tre ord.",
+    "Vad brukar andra säga är typiskt dig?",
+    "Är du introvert, extrovert eller mittemellan?",
+    "Vad gör dig irriterad?",
+    "Vad får dig att skratta?",
+    "Vad gör dig trygg när du är orolig?",
+    "Vad är du mest stolt över?",
+    "Finns det något du ångrat men förlåtit dig själv för?",
+    "Vad ger dig energi?",
+    "Vad tar energi?",
+    "Hur ser en riktigt bra dag ut?",
+    "Hur ser en dålig dag ut?",
+    "Vilken humor gillar du?",
+    "Har du något internt skämt med någon?",
+    "Vilken film/serie kan du se om och om igen?",
+    "Vilken bok har påverkat dig mest?",
+    "Vad läser du helst?",
+    "Har du en favoritförfattare?",
+    "Finns det en fiktiv figur du känner igen dig i?",
+    "Hur kopplar du av?",
+    "Vilken mat älskar du?",
+    "Vilken mat gillar du inte?",
+    "Vilket bröd föredrar du?",
+    "Vilket fikabröd väljer du helst?",
+    "Dricker du alkohol? Vad föredrar du?",
+    "Har du en minnesvärd middag?",
+    "Vilken är din favoritdryck?",
+    "Finns det en smak som påminner om en viss tid i livet?",
+    "Äter du helst ensam eller med andra?",
+    "Har du mattraditioner som är viktiga?",
+    "Vilken typ av semester gillar du?",
+    "Finns det en plats som betyder mycket?",
+    "Reser du helst ensam eller med andra?",
+    "Har du en resa du drömt om?",
+    "Vad gör en plats till 'hemma'?",
+    "Vad värderar du mest i relationer?",
+    "Har du en vänskap som format dig?",
+    "Hur vill du bli bemött när du är ledsen?",
+    "Vad vill du att andra ska förstå om dig?",
+    "Hur skulle du sammanfatta vem du är?"
+];
+
+/* ---------------------------------------------------------
+   2. BYGG FORMULÄRET MED FRÅGOR
+   --------------------------------------------------------- */
+
+const form = document.getElementById("questionForm");
+
+function buildForm() {
+    form.innerHTML = "";
+    questions.forEach((q, i) => {
+        const label = document.createElement("label");
+        label.textContent = (i+1) + ". " + q;
+
+        const textarea = document.createElement("textarea");
+        textarea.id = "q" + i;
+
+        form.appendChild(label);
+        form.appendChild(textarea);
+    });
+}
+
+/* ---------------------------------------------------------
+   3. GENERERA HEMLIG NYCKEL (2–3 ord)
+   --------------------------------------------------------- */
+
+const wordList = [
+    "glad", "tyst", "vild", "snäll", "tokig", "klok",
+    "katt", "hund", "ko", "panda", "älg", "räv",
+    "piano", "bulle", "glass", "tango", "cykel", "moln"
+];
+
+function generateKey() {
+    const count = Math.random() < 0.5 ? 2 : 3;
+    let words = [];
+    for (let i = 0; i < count; i++) {
+        const w = wordList[Math.floor(Math.random() * wordList.length)];
+        words.push(w);
+    }
+    return words.join("-");
+}
+
+/* ---------------------------------------------------------
+   4. SPARA I LOCALSTORAGE
+   --------------------------------------------------------- */
+
+function saveEntry(key, data) {
+    localStorage.setItem("entry_" + key, JSON.stringify(data));
+}
+
+/* ---------------------------------------------------------
+   5. LADDA FRÅN LOCALSTORAGE
+   --------------------------------------------------------- */
+
+function loadEntry(key) {
+    const raw = localStorage.getItem("entry_" + key);
+    if (!raw) return null;
+    return JSON.parse(raw);
+}
+
+/* ---------------------------------------------------------
+   6. HANTERA KNAPPAR
+   --------------------------------------------------------- */
+
+document.getElementById("btnCreate").onclick = () => {
+    document.getElementById("createSection").classList.remove("hidden");
+    document.getElementById("loadSection").classList.add("hidden");
+    document.getElementById("formTitle").textContent = "Skapa berättelse";
+    buildForm();
+};
+
+document.getElementById("btnLoad").onclick = () => {
+    document.getElementById("loadSection").classList.remove("hidden");
+    document.getElementById("createSection").classList.add("hidden");
+};
+
+document.getElementById("btnDoLoad").onclick = () => {
+    const key = document.getElementById("loadKey").value.trim();
+    const entry = loadEntry(key);
+
+    if (!entry) {
+        document.getElementById("loadMessage").textContent = "Ingen berättelse hittades.";
+        return;
+    }
+
+    // Visa formuläret med befintliga svar
+    document.getElementById("createSection").classList.remove("hidden");
+    document.getElementById("loadSection").classList.add("hidden");
+    document.getElementById("formTitle").textContent = "Redigera berättelse";
+
+    buildForm();
+
+    entry.answers.forEach((item, i) => {
+        document.getElementById("q" + i).value = item.answer;
+    });
+
+    document.getElementById("email").value = entry.email || "";
+    document.getElementById("secretKey").textContent = key;
+    document.getElementById("result").classList.remove("hidden");
+};
+
+/* ---------------------------------------------------------
+   7. SPARA NY ELLER REDIGERAD BERÄTTELSE
+   --------------------------------------------------------- */
+
+document.getElementById("btnSave").onclick = () => {
+    let answers = [];
+
+    questions.forEach((q, i) => {
+        answers.push({
+            question: q,
+            answer: document.getElementById("q" + i).value
+        });
+    });
+
+    const email = document.getElementById("email").value || null;
+
+    // Om vi redan har en nyckel (vid redigering), använd den
+    let key = document.getElementById("secretKey").textContent.trim();
+
+    // Annars skapa en ny
+    if (!key) {
+        key = generateKey();
+    }
+
+    const data = {
+        id: key,
+        email: email,
+        created: new Date().toISOString(),
+        answers: answers
+    };
+
+    saveEntry(key, data);
+
+    document.getElementById("secretKey").textContent = key;
+    document.getElementById("result").classList.remove("hidden");
+};
+</script>
+
+</body>
+</html>
+
